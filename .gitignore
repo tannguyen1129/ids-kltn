@@ -61,3 +61,8 @@ models/*.jsonl
 *.out
 *.err
 kltn_sontan/
+
+# LaTeX build artifacts
+*.aux
+*.fdb_latexmk
+*.fls
