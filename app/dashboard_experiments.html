@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>IDS Lab PCAP Experiments Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #0b1220; color: #e8eefc; margin: 0; padding: 24px; }
+    h1 { margin-top: 0; }
+    .cards { display: grid; grid-template-columns: repeat(4, minmax(180px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .card, .panel { background: #121b2d; border: 1px solid #27334d; border-radius: 14px; padding: 16px; }
+    .kpi-title { font-size: 13px; opacity: 0.85; margin-bottom: 8px; }
+    .kpi-value { font-size: 30px; font-weight: 700; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(320px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .panel h2 { margin-top: 0; font-size: 18px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 1180px; }
+    th, td { padding: 8px; border-bottom: 1px solid #24324d; text-align: left; vertical-align: top; }
+    th { position: sticky; top: 0; background: #121b2d; }
+    .muted { opacity: 0.7; font-size: 12px; }
+    .policy-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 12px; color: #c9d6ef; overflow-wrap: anywhere; }
+    .policy-note { margin-top: 4px; font-size: 12px; color: #9fb0cf; line-height: 1.35; }
+    .status-success { color: #7bd88f; font-weight: 700; }
+    .status-failed { color: #ff7676; font-weight: 700; }
+    .status-processing { color: #ffd166; font-weight: 700; }
+    .form-row { display: grid; grid-template-columns: 1.2fr 1.8fr 0.8fr; gap: 10px; margin-bottom: 12px; }
+    input, button { border-radius: 8px; border: 1px solid #27334d; padding: 9px 10px; background: #0b1220; color: #e8eefc; }
+    button { cursor: pointer; background: #2563eb; border-color: #3b82f6; font-weight: 700; }
+    button.secondary { background: #28354f; border-color: #3a4968; }
+    @media (max-width: 1100px) {
+      .cards, .grid, .form-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <h1>IDS Lab PCAP Experiments Dashboard</h1>
+  <p class="muted">Offline pipeline: upload PCAP - feature extraction - inference - threshold - action</p>
+  <p><a href="/dashboard/pcap" style="color:#e8eefc;background:#334156;border-radius:8px;padding:10px 14px;text-decoration:none;font-weight:700;">PCAP Prediction</a></p>
+
+  <div class="panel" style="margin-bottom: 20px;">
+    <h2>Whitelist</h2>
+    <form id="whitelist-form" class="form-row">
+      <input name="value" placeholder="IP/CIDR, e.g. 103.151.241.103 or 103.151.241.0/24" required />
+      <input name="reason" placeholder="Reason, e.g. trusted Kali lab source" />
+      <button type="submit">Add / Update</button>
+    </form>
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Value</th>
+          <th>Type</th>
+          <th>Reason</th>
+          <th>Enabled</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="whitelist-tbody"></tbody>
+    </table>
+    </div>
+  </div>
+
+  <div class="cards">
+    <div class="card"><div class="kpi-title">Total Runs</div><div class="kpi-value" id="kpi-total-runs">-</div></div>
+    <div class="card"><div class="kpi-title">Benign Runs</div><div class="kpi-value" id="kpi-benign-runs">-</div></div>
+    <div class="card"><div class="kpi-title">Attack Runs</div><div class="kpi-value" id="kpi-attack-runs">-</div></div>
+    <div class="card"><div class="kpi-title">Auto Response (T3)</div><div class="kpi-value" id="kpi-auto-response">-</div></div>
+    <div class="card"><div class="kpi-title">Action Success</div><div class="kpi-value" id="kpi-action-success">-</div></div>
+    <div class="card"><div class="kpi-title">Action Failed</div><div class="kpi-value" id="kpi-action-failed">-</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Runs by Scenario</h2>
+      <canvas id="chart-runs-by-scenario"></canvas>
+    </div>
+    <div class="panel">
+      <h2>Latency by Scenario</h2>
+      <canvas id="chart-latency-by-scenario"></canvas>
+    </div>
+    <div class="panel">
+      <h2>Label Distribution</h2>
+      <canvas id="chart-labels-distribution"></canvas>
+    </div>
+    <div class="panel">
+      <h2>Action Success</h2>
+      <canvas id="chart-action-success"></canvas>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Recent Experiment Runs</h2>
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Run ID</th>
+          <th>PCAP</th>
+          <th>Expected</th>
+          <th>Predicted</th>
+          <th>Confidence</th>
+          <th>Threshold</th>
+          <th>Decision</th>
+          <th>Policy Reason / Diễn Giải</th>
+          <th>Playbook</th>
+          <th>Action</th>
+          <th>Stage</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="runs-tbody"></tbody>
+    </table>
+    </div>
+    <p class="muted" style="margin-top:10px;">Ghi chú: Confidence ở đây là binary confidence. Policy Reason là mã nội bộ; dòng dưới là diễn giải dễ đọc.</p>
+  </div>
+
+  <script>window.API_BASE = window.API_BASE || "";</script>
+  <script src="./dashboard_experiments.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+[Unit]
+Description=IDS Lab PCAP Worker
+After=network.target ids-api.service
+Requires=ids-api.service
+
+[Service]
+WorkingDirectory=/opt/ids-lab
+Environment="PYTHONPATH=/opt/ids-lab"
+ExecStart=/opt/ids-lab/.venv/bin/python -m app.pcap_worker
+Restart=always
+RestartSec=3
+User=root
+
+[Install]
+WantedBy=multi-user.target

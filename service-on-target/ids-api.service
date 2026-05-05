@@ -1,0 +1,14 @@
+[Unit]
+Description=IDS Lab FastAPI
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/ids-lab
+Environment="PYTHONPATH=/opt/ids-lab"
+ExecStart=/opt/ids-lab/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8080
+Restart=always
+RestartSec=3
+User=root
+
+[Install]
+WantedBy=multi-user.target

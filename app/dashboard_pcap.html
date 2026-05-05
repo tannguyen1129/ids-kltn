@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>IDS Lab PCAP Prediction Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #121b2d;
+      --panel-2: #172236;
+      --line: #26344d;
+      --text: #eef4ff;
+      --muted: #9ba8bd;
+      --brand: #635bff;
+      --ok: #23d18b;
+      --warn: #f2a900;
+      --bad: #ff6b6b;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, Arial, sans-serif;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 22px 30px;
+      background: #1b2638;
+      border-bottom: 1px solid #344052;
+    }
+
+    .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .brand-mark {
+      width: 54px;
+      height: 54px;
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      background: var(--brand);
+      font-size: 30px;
+      font-weight: 800;
+    }
+    h1 { margin: 0; font-size: 30px; line-height: 1.15; }
+    .subtitle { margin-top: 4px; color: var(--muted); font-size: 15px; }
+    .nav { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .nav a {
+      color: var(--text);
+      text-decoration: none;
+      background: #334156;
+      border-radius: 8px;
+      padding: 12px 18px;
+      font-weight: 700;
+    }
+    .nav .status { display: flex; align-items: center; gap: 10px; color: var(--ok); font-weight: 800; }
+    .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--ok); }
+
+    main { padding: 28px 30px 42px; }
+    .cards, .upload-grid, .charts { display: grid; gap: 18px; }
+    .cards { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 24px; }
+    .upload-grid { grid-template-columns: minmax(320px, 1fr) minmax(320px, 1fr); margin-bottom: 24px; }
+    .charts { grid-template-columns: repeat(2, minmax(320px, 1fr)); margin-bottom: 24px; }
+
+    .card, .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 18px;
+    }
+    .kpi-title { color: var(--muted); font-size: 15px; margin-bottom: 14px; }
+    .kpi-value { font-size: 32px; font-weight: 800; overflow-wrap: anywhere; }
+    .panel h2 { margin: 0 0 18px; font-size: 22px; }
+
+    label { display: block; color: var(--muted); font-weight: 700; margin: 12px 0 8px; }
+    input[type="file"], input[type="text"], select {
+      width: 100%;
+      min-height: 50px;
+      border: 1px solid #35465f;
+      border-radius: 8px;
+      background: #0e1728;
+      color: var(--text);
+      padding: 12px 14px;
+      font-size: 16px;
+    }
+    input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--brand); }
+    .checkline { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: var(--muted); font-weight: 700; }
+
+    button {
+      width: 100%;
+      min-height: 54px;
+      border: 0;
+      border-radius: 8px;
+      color: white;
+      background: linear-gradient(90deg, #5442ef, #6448f5);
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      margin-top: 18px;
+    }
+    button:disabled { opacity: 0.65; cursor: progress; }
+    .secondary-button { background: #334156; margin-top: 10px; }
+
+    .result-grid { display: grid; grid-template-columns: repeat(2, minmax(120px, 1fr)); gap: 12px; }
+    .result-item {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .result-label { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+    .result-value { font-size: 20px; font-weight: 800; overflow-wrap: anywhere; }
+    .badge { display: inline-block; border-radius: 999px; padding: 6px 10px; font-weight: 800; }
+    .badge-ok { background: rgba(35, 209, 139, 0.14); color: var(--ok); }
+    .badge-warn { background: rgba(242, 169, 0, 0.14); color: var(--warn); }
+    .badge-bad { background: rgba(255, 107, 107, 0.14); color: var(--bad); }
+    .muted { color: var(--muted); }
+    .message { margin-top: 14px; color: var(--muted); white-space: pre-wrap; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 1260px; }
+    th, td { padding: 10px; border-bottom: 1px solid #223049; text-align: left; vertical-align: top; }
+    th { color: var(--text); background: var(--panel); position: sticky; top: 0; }
+    td { color: #dce6ff; }
+    .policy-main { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 12px; color: #c4d3ef; overflow-wrap: anywhere; }
+    .policy-note { margin-top: 6px; font-size: 12px; color: var(--muted); line-height: 1.35; }
+    canvas { max-height: 330px; }
+
+    @media (max-width: 1180px) {
+      .cards { grid-template-columns: repeat(3, minmax(150px, 1fr)); }
+      .upload-grid, .charts { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 720px) {
+      header { align-items: flex-start; flex-direction: column; padding: 18px; }
+      main { padding: 18px; }
+      .cards { grid-template-columns: 1fr; }
+      h1 { font-size: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-mark">ID</div>
+      <div>
+        <h1>IDS Lab <span style="color:#8f91ff;">PCAP Prediction</span></h1>
+        <div class="subtitle">Upload PCAP - feature extraction - inference - threshold - action</div>
+      </div>
+    </div>
+    <div class="nav">
+      <a href="/">Live Traffic</a>
+      <a href="/dashboard/experiments">Experiments</a>
+      <div class="status"><span class="dot"></span> System Online</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="cards">
+      <div class="card"><div class="kpi-title">Total Runs</div><div class="kpi-value" id="kpi-total-runs">-</div></div>
+      <div class="card"><div class="kpi-title">Completed</div><div class="kpi-value" id="kpi-completed-runs">-</div></div>
+      <div class="card"><div class="kpi-title">Attack Runs</div><div class="kpi-value" id="kpi-attack-runs">-</div></div>
+      <div class="card"><div class="kpi-title">Avg Feature</div><div class="kpi-value" id="kpi-avg-feature">-</div></div>
+      <div class="card"><div class="kpi-title">Avg Inference</div><div class="kpi-value" id="kpi-avg-inference">-</div></div>
+      <div class="card"><div class="kpi-title">Avg Total</div><div class="kpi-value" id="kpi-avg-detect">-</div></div>
+      <div class="card"><div class="kpi-title">Latest Decision</div><div class="kpi-value" id="kpi-latest-decision">-</div></div>
+      <div class="card"><div class="kpi-title">Latest Label</div><div class="kpi-value" id="kpi-latest-label">-</div></div>
+    </section>
+
+    <section class="upload-grid">
+      <div class="panel">
+        <h2>Upload PCAP</h2>
+        <form id="pcap-form">
+          <label for="pcap-file">Select .pcap file</label>
+          <input id="pcap-file" name="file" type="file" accept=".pcap" required />
+          <label for="target-host">Target Host</label>
+          <input id="target-host" name="target" type="text" value="target-01" />
+          <label class="checkline"><input name="execute_action" type="checkbox" /> Execute response playbook when policy allows</label>
+          <button id="run-button" type="submit">Upload And Predict</button>
+        </form>
+        <div id="upload-message" class="message"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Latest Prediction</h2>
+        <div class="result-grid">
+          <div class="result-item"><div class="result-label">Run ID</div><div class="result-value" id="res-run-id">-</div></div>
+          <div class="result-item"><div class="result-label">Status</div><div class="result-value" id="res-status">-</div></div>
+          <div class="result-item"><div class="result-label">Binary</div><div class="result-value" id="res-binary">-</div></div>
+          <div class="result-item"><div class="result-label">Label</div><div class="result-value" id="res-label">-</div></div>
+          <div class="result-item"><div class="result-label">Confidence</div><div class="result-value" id="res-confidence">-</div></div>
+          <div class="result-item"><div class="result-label">Threshold</div><div class="result-value" id="res-threshold">-</div></div>
+          <div class="result-item"><div class="result-label">Decision</div><div class="result-value" id="res-decision">-</div></div>
+          <div class="result-item"><div class="result-label">Decision Reason</div><div class="result-value muted" id="res-policy-explain">-</div></div>
+          <div class="result-item"><div class="result-label">Feature Latency</div><div class="result-value" id="res-feature-latency">-</div></div>
+          <div class="result-item"><div class="result-label">Inference Latency</div><div class="result-value" id="res-inference-latency">-</div></div>
+          <div class="result-item"><div class="result-label">Total Latency</div><div class="result-value" id="res-latency">-</div></div>
+        </div>
+        <button class="secondary-button" id="refresh-button" type="button">Refresh Runs</button>
+      </div>
+    </section>
+
+    <section class="charts">
+      <div class="panel">
+        <h2>Label Distribution</h2>
+        <canvas id="chart-labels"></canvas>
+      </div>
+      <div class="panel">
+        <h2>Latency Split by Scenario</h2>
+        <canvas id="chart-latency"></canvas>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Recent PCAP Prediction Runs</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Run ID</th>
+              <th>PCAP</th>
+              <th>Scenario</th>
+              <th>Predicted</th>
+              <th>Confidence</th>
+              <th>Threshold</th>
+              <th>Decision</th>
+              <th>Policy Reason / Why</th>
+              <th>Playbook</th>
+              <th>Action</th>
+              <th>Feature</th>
+              <th>Inference</th>
+              <th>Total</th>
+              <th>Stage</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="runs-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>window.API_BASE = window.API_BASE || "";</script>
+  <script src="/dashboard_pcap.js"></script>
+</body>
+</html>
