@@ -25,6 +25,7 @@ from .db import (
     delete_whitelist_rule,
 )
 from .execute_playbook import execute_action
+from .experiment_store import db_fetchone as exp_db_fetchone, mark_review_done, mark_respond_done, patch_run
 
 app = FastAPI(title="IDS Lab Admin Console", version="1.1.0")
 
@@ -184,6 +185,45 @@ async def upload_pcap(file: UploadFile = File(...)):
     }
 
 
+def _find_run_id_for_inference(inference: dict) -> str | None:
+    pcap_name = Path(str(inference.get("pcap_file") or "")).name
+    if not pcap_name:
+        return None
+
+    row = exp_db_fetchone(
+        "SELECT run_id FROM experiment_runs WHERE pcap_file = ? ORDER BY id DESC LIMIT 1",
+        (pcap_name,),
+    )
+    if row:
+        return str(row["run_id"])
+
+    stem = Path(pcap_name).stem
+    row = exp_db_fetchone(
+        "SELECT run_id FROM experiment_runs WHERE run_id = ? ORDER BY id DESC LIMIT 1",
+        (stem,),
+    )
+    if row:
+        return str(row["run_id"])
+    return None
+
+
+def _sync_run_action_status(*, inference: dict, action_type: str, action_status: str) -> str | None:
+    run_id = _find_run_id_for_inference(inference)
+    if not run_id:
+        return None
+
+    status_low = str(action_status or "").lower()
+    ok = "success" if status_low in {"ok", "success", "skipped"} else "failed"
+
+    if action_type == "review":
+        mark_review_done(run_id, ok)
+    elif action_type == "respond":
+        mark_respond_done(run_id, ok)
+
+    patch_run(run_id, {"action_result": ok})
+    return run_id
+
+
 # =========================================================
 # RUN ACTION - GIỮ NGUYÊN
 # =========================================================
@@ -209,6 +249,15 @@ def run_action(
         decision_level=inference.get("decision_level"),
         target_host=target_host,
     )
+
+    run_id = _sync_run_action_status(
+        inference=inference,
+        action_type=action_type,
+        action_status=str(result.get("status") or ""),
+    )
+    if run_id:
+        result["run_id"] = run_id
+
     return result
 
 

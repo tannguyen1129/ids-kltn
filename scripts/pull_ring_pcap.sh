@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-TARGET_HOST="172.31.42.4"
-TARGET_USER="root"
-RING_DIR="/var/capture/ring"
+TARGET_HOST="${IDS_TARGET_HOST:-103.151.241.104}"
+TARGET_USER="${IDS_TARGET_USER:-root}"
+RING_DIR="${IDS_TARGET_RING_DIR:-/var/capture/ring}"
 
 BASE_DIR="/opt/ids-lab"
 STATE_DIR="${BASE_DIR}/state"
@@ -46,9 +46,9 @@ NOW_ISO="$(date '+%Y-%m-%d %H:%M:%S')"
 cat > "${DEST_META}" <<EOF
 {
   "run_id": "${RUN_ID}",
-  "scenario": "AutoCapture",
-  "src_ip": "172.31.42.5",
-  "dst_ip": "172.31.42.4",
+  "scenario": "LiveCapture",
+  "src_ip": "${IDS_ATTACKER_IP:-103.151.241.103}",
+  "dst_ip": "${IDS_TARGET_IP:-103.151.241.104}",
   "pcap_file": "$(basename "${DEST_PCAP}")",
   "pcap_size_bytes": ${PCAP_SIZE},
   "packet_count": ${PACKET_COUNT},

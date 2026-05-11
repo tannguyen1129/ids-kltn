@@ -9,22 +9,46 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from app.model_artifacts import resolve_model_artifact
 from pipeline.run_inference import run_inference
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Predict from extracted feature CSV")
-    model_root_default = "/opt/ids-lab/model-new"
     parser.add_argument("--input-csv", required=True, help="Path to features CSV")
     parser.add_argument("--output-json", required=True, help="Path to save prediction JSON")
-    parser.add_argument("--binary-model", default=f"{model_root_default}/XGBoost_binary.pkl")
-    parser.add_argument("--binary-scaler", default=f"{model_root_default}/standard_scaler.pkl")
-    parser.add_argument("--feature-cols", default=f"{model_root_default}/feature_cols.json")
-    parser.add_argument("--multiclass-model", default=f"{model_root_default}/XGBoost_multiclass.pkl")
-    parser.add_argument("--multiclass-scaler", default=f"{model_root_default}/mstandard_scaler.pkl")
-    parser.add_argument("--label-encoder", default=f"{model_root_default}/label_encoder.pkl")
-    parser.add_argument("--label-map", default=f"{model_root_default}/multiclass_label_map.json")
-    parser.add_argument("--multiclass-thresholds", default=f"{model_root_default}/multiclass_thresholds.json")
+    parser.add_argument(
+        "--binary-model",
+        default=str(resolve_model_artifact("binary/XGBoost_binary.joblib", "XGBoost_binary.joblib", "XGBoost_binary.pkl")),
+    )
+    parser.add_argument(
+        "--binary-scaler",
+        default=str(resolve_model_artifact("standard_scaler.joblib", "standard_scaler.pkl")),
+    )
+    parser.add_argument(
+        "--feature-cols",
+        default=str(resolve_model_artifact("feature_cols.json")),
+    )
+    parser.add_argument(
+        "--multiclass-model",
+        default=str(resolve_model_artifact("multiclass/XGBoost_multiclass.joblib", "XGBoost_multiclass.joblib", "XGBoost_multiclass.pkl")),
+    )
+    parser.add_argument(
+        "--multiclass-scaler",
+        default=str(resolve_model_artifact("mstandard_scaler.joblib", "mstandard_scaler.pkl", "standard_scaler.joblib", "standard_scaler.pkl")),
+    )
+    parser.add_argument(
+        "--label-encoder",
+        default=str(resolve_model_artifact("label_encoder.joblib", "label_encoder.pkl", "label_encoder_multiclass.pkl")),
+    )
+    parser.add_argument(
+        "--label-map",
+        default=str(resolve_model_artifact("multiclass_label_map.json")),
+    )
+    parser.add_argument(
+        "--multiclass-thresholds",
+        default=str(resolve_model_artifact("multiclass_thresholds.json")),
+    )
     parser.add_argument("--binary-threshold", type=float, default=0.5)
     parser.add_argument("--multiclass-min-confidence", type=float, default=0.35)
     parser.add_argument("--multiclass-min-margin", type=float, default=0.08)
@@ -55,14 +79,19 @@ def main() -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    print(json.dumps({
-        "ok": True,
-        "output_json": str(output_path),
-        "binary_decision": result.get("binary_decision"),
-        "pred_label": result.get("multiclass_label"),
-        "confidence": result.get("binary_attack_confidence"),
-        "n_windows": result.get("n_windows"),
-    }, ensure_ascii=False))
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "output_json": str(output_path),
+                "binary_decision": result.get("binary_decision"),
+                "pred_label": result.get("multiclass_label"),
+                "confidence": result.get("binary_attack_confidence"),
+                "n_windows": result.get("n_windows"),
+            },
+            ensure_ascii=False,
+        )
+    )
 
 
 if __name__ == "__main__":

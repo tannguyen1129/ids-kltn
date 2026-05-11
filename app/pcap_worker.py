@@ -73,11 +73,13 @@ EXTRACT_SPLIT_ENABLED = os.getenv("IDS_EXTRACT_SPLIT_ENABLED", "true").lower() =
 EXTRACT_SPLIT_THRESHOLD_MB = float(os.getenv("IDS_EXTRACT_SPLIT_THRESHOLD_MB", "200"))
 EXTRACT_SPLIT_CHUNK_MB = int(os.getenv("IDS_EXTRACT_SPLIT_CHUNK_MB", "64"))
 EXTRACT_PARALLEL_WORKERS = int(os.getenv("IDS_EXTRACT_PARALLEL_WORKERS", str(max(2, min(8, os.cpu_count() or 2)))))
+EXTRACT_TIMEOUT_SEC = int(os.getenv("IDS_EXTRACT_TIMEOUT_SEC", "900"))
 FILTER_BY_META_ENDPOINT = os.getenv("IDS_FILTER_BY_META_ENDPOINT", "true").lower() == "true"
 LIVE_REQUIRE_ATTACKER_SIGNAL = os.getenv("IDS_LIVE_REQUIRE_ATTACKER_SIGNAL", "false").lower() == "true"
 LIVE_MIN_ATTACKER_SRC_ROWS = max(1, int(os.getenv("IDS_LIVE_MIN_ATTACKER_SRC_ROWS", "1")))
 LIVE_MIN_EXTERNAL_SRC_TO_TARGET_ROWS = max(1, int(os.getenv("IDS_LIVE_MIN_EXTERNAL_SRC_TO_TARGET_ROWS", "1")))
 LIVE_ENFORCE_ATTACKER_SOURCE_LIST = os.getenv("IDS_LIVE_ENFORCE_ATTACKER_SOURCE_LIST", "false").lower() == "true"
+LIVE_ATTACKER_SOURCE_LIST_RAW = os.getenv("IDS_LIVE_ATTACKER_SOURCE_LIST", "")
 EXCLUDE_CONTROL_SSH = os.getenv("IDS_EXCLUDE_CONTROL_SSH", "true").lower() == "true"
 CONTROL_NODE_IP = os.getenv("IDS_CONTROL_NODE_IP", "160.19.158.60").strip()
 TARGET_NODE_IP = os.getenv("IDS_TARGET_NODE_IP", "103.151.241.104").strip()
@@ -181,11 +183,26 @@ def _parse_ip_csv(raw: str) -> set[str]:
     return out
 
 
+LIVE_ATTACKER_SOURCE_LIST = _parse_ip_csv(LIVE_ATTACKER_SOURCE_LIST_RAW)
+
+
 def _expected_attacker_sources(meta: dict[str, Any]) -> set[str]:
     expected: set[str] = set()
+    # If explicit attacker source list is configured, prioritize that list for live guard.
+    if LIVE_ATTACKER_SOURCE_LIST:
+        expected |= set(LIVE_ATTACKER_SOURCE_LIST)
+
     meta_src = _clean_ip(meta.get("src_ip"))
     if meta_src:
-        expected |= _parse_ip_csv(meta_src)
+        meta_sources = _parse_ip_csv(meta_src)
+        if expected:
+            # Keep only configured sources when both are present.
+            expected &= meta_sources
+            if not expected:
+                expected = set(LIVE_ATTACKER_SOURCE_LIST)
+        else:
+            expected |= meta_sources
+
     cleaned: set[str] = set()
     for ip in expected:
         if ip and ip not in {CONTROL_NODE_IP, TARGET_NODE_IP}:
@@ -642,6 +659,7 @@ def process_one_pcap(incoming_pcap: Path) -> None:
         move_file_if_exists(meta_src, processing_meta)
 
         # STEP 1: FEATURE EXTRACTION
+        patch_run(run_id, {"processing_stage": "extracting", "progress_pct": 15})
         if INLINE_EXTRACT:
             use_split = should_use_split_extract(processing_pcap)
             size_now_mb = round(file_size_mb(processing_pcap), 3)
@@ -672,6 +690,11 @@ def process_one_pcap(incoming_pcap: Path) -> None:
             )
             extract_res = run_shell(extract_cmd)
             if extract_res.returncode != 0:
+                if extract_res.returncode == 124:
+                    raise RuntimeError(
+                        f"feature extraction timeout after {EXTRACT_TIMEOUT_SEC}s: "
+                        f"{processing_pcap.name}"
+                    )
                 raise RuntimeError(
                     f"extract failed rc={extract_res.returncode}: "
                     f"{(extract_res.stderr or extract_res.stdout or '').strip()[:4000]}"

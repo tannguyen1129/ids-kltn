@@ -395,7 +395,7 @@ def main() -> None:
     parser.add_argument("--multiclass-scaler", default=None, help="Optional path to multiclass scaler pickle")
     parser.add_argument("--label-encoder", default=None, help="Optional path to label encoder pickle")
     parser.add_argument("--label-map", default=None, help="Optional JSON map for multiclass class index -> label")
-    parser.add_argument("--multiclass-thresholds", default="/opt/ids-lab/models/multiclass_thresholds.json", help="Optional JSON map for per-class multiclass confidence thresholds")
+    parser.add_argument("--multiclass-thresholds", default="/opt/ids-lab/model-new/multiclass_thresholds.json", help="Optional JSON map for per-class multiclass confidence thresholds")
     parser.add_argument("--binary-threshold", type=float, default=0.5, help="Threshold for final binary decision")
     parser.add_argument("--binary-ratio-threshold", type=float, default=0.30, help="Attack decision if attack_window_ratio exceeds this threshold")
     parser.add_argument("--binary-top-window-threshold", type=float, default=0.95, help="Attack decision if top window attack probability exceeds this threshold")

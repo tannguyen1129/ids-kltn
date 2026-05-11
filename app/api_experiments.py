@@ -26,6 +26,7 @@ from .experiment_store import (
 )
 from pipeline.pcap_to_features import convert_pcap_to_csv
 from pipeline.run_inference import run_inference
+from .model_artifacts import resolve_model_artifact
 
 router = APIRouter(prefix="/api/experiments", tags=["experiments"])
 BASE_DIR = Path("/opt/ids-lab")
@@ -33,17 +34,8 @@ UPLOAD_RUN_DIR = BASE_DIR / "data" / "input_pcaps" / "uploaded"
 FEATURES_DIR = BASE_DIR / "data" / "features"
 PRED_DIR = BASE_DIR / "data" / "predictions"
 RUN_LOG_DIR = BASE_DIR / "data" / "logs" / "runs"
-MODEL_NEW_DIR = BASE_DIR / "model-new"
-MODELS_DIR = BASE_DIR / "models"
 KEEP_RUN_ARTIFACTS = os.getenv("IDS_KEEP_RUN_ARTIFACTS", "false").lower() == "true"
 WRITE_RUN_SUMMARY_JSON = os.getenv("IDS_WRITE_RUN_SUMMARY_JSON", "false").lower() == "true"
-
-
-def _artifact_path(name: str) -> Path:
-    preferred = MODEL_NEW_DIR / name
-    if preferred.exists():
-        return preferred
-    return MODELS_DIR / name
 
 
 def _gen_run_id() -> str:
@@ -126,14 +118,14 @@ def _run_uploaded_experiment(pcap_path: Path, target: str, execute_action: bool)
 
         prediction = run_inference(
             input_csv=str(features_csv),
-            binary_model_path=str(_artifact_path("XGBoost_binary.pkl")),
-            binary_scaler_path=str(_artifact_path("standard_scaler.pkl")),
-            feature_cols_path=str(_artifact_path("feature_cols.json")),
-            multiclass_model_path=str(_artifact_path("XGBoost_multiclass.pkl")),
-            multiclass_scaler_path=str(_artifact_path("mstandard_scaler.pkl" if (MODEL_NEW_DIR / "mstandard_scaler.pkl").exists() else "standard_scaler.pkl")),
-            label_encoder_path=str(_artifact_path("label_encoder.pkl" if (MODEL_NEW_DIR / "label_encoder.pkl").exists() else "label_encoder_multiclass.pkl")),
-            label_map_path=str(_artifact_path("multiclass_label_map.json")),
-            multiclass_thresholds_path=str(_artifact_path("multiclass_thresholds.json")),
+            binary_model_path=str(resolve_model_artifact("binary/XGBoost_binary.joblib", "XGBoost_binary.joblib", "XGBoost_binary.pkl")),
+            binary_scaler_path=str(resolve_model_artifact("standard_scaler.joblib", "standard_scaler.pkl")),
+            feature_cols_path=str(resolve_model_artifact("feature_cols.json")),
+            multiclass_model_path=str(resolve_model_artifact("multiclass/XGBoost_multiclass.joblib", "XGBoost_multiclass.joblib", "XGBoost_multiclass.pkl")),
+            multiclass_scaler_path=str(resolve_model_artifact("mstandard_scaler.joblib", "mstandard_scaler.pkl", "standard_scaler.joblib", "standard_scaler.pkl")),
+            label_encoder_path=str(resolve_model_artifact("label_encoder.joblib", "label_encoder.pkl", "label_encoder_multiclass.pkl")),
+            label_map_path=str(resolve_model_artifact("multiclass_label_map.json")),
+            multiclass_thresholds_path=str(resolve_model_artifact("multiclass_thresholds.json")),
             multiclass_max_windows=512,
         )
         prediction_json.write_text(json.dumps(prediction, ensure_ascii=False, indent=2), encoding="utf-8")
