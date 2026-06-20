@@ -3,8 +3,11 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 from collections import Counter
 from pathlib import Path
+
+BASE_DIR = Path(os.getenv("IDS_BASE_DIR", "/opt/ids-lab"))
 
 
 def safe_float(v):
@@ -16,8 +19,8 @@ def safe_float(v):
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Aggregate experiment summary CSV")
-    parser.add_argument("--input-csv", default="/opt/ids-lab/data/logs/experiment_summary.csv")
-    parser.add_argument("--output-json", default="/opt/ids-lab/reports/result_tables/summary_stats.json")
+    parser.add_argument("--input-csv", default=str(BASE_DIR / "data" / "logs" / "experiment_summary.csv"))
+    parser.add_argument("--output-json", default=str(BASE_DIR / "reports" / "result_tables" / "summary_stats.json"))
     args = parser.parse_args()
 
     input_csv = Path(args.input_csv)

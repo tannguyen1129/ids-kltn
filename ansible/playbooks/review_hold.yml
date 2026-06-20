@@ -33,7 +33,7 @@
       ignore_errors: true
 
     - name: Apply temporary hold rule for source IP
-      command: "ufw deny from {{ src_ip }}"
+      command: "ufw insert 1 deny from {{ src_ip }}"
       register: hold_cmd
       changed_when: "'added' in (hold_cmd.stdout | lower) or 'updated' in (hold_cmd.stdout | lower)"
 

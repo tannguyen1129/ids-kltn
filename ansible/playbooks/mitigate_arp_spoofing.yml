@@ -1,0 +1,52 @@
+---
+# Contain an ARP spoofing / MITM source: isolate the suspect node and refresh
+# the network's L2 state (mo_ta_lab.md §5.3 "Cô lập nút nghi ngờ, làm mới luật mạng").
+- name: Mitigate ARP spoofing source
+  hosts: "{{ target_host }}"
+  become: true
+  gather_facts: false
+
+  vars:
+    src_ip: "{{ src_ip | default('') }}"
+
+  tasks:
+    - name: Validate src_ip
+      fail:
+        msg: "src_ip is required"
+      when: src_ip | length == 0
+
+    - name: Ensure UFW installed
+      apt:
+        name: ufw
+        state: present
+        update_cache: false
+
+    - name: Allow SSH explicitly before deny rule
+      command: ufw allow 22/tcp
+      changed_when: false
+
+    - name: Enable UFW
+      command: ufw --force enable
+      changed_when: false
+      ignore_errors: true
+
+    - name: Isolate suspect source IP
+      command: "ufw insert 1 deny from {{ src_ip }}"
+      register: deny_arp
+      changed_when: "'added' in (deny_arp.stdout | lower) or 'updated' in (deny_arp.stdout | lower)"
+
+    - name: Drop poisoned ARP cache entry for the source IP
+      command: "ip neigh flush to {{ src_ip }}"
+      changed_when: false
+      ignore_errors: true
+
+    - name: Record ARP mitigation marker
+      copy:
+        dest: "/tmp/ids-arp-spoofing-mitigated-{{ src_ip | replace('.', '_') }}.marker"
+        content: |
+          src_ip={{ src_ip }}
+          inference_id={{ inference_id | default('') }}
+          decision_level={{ decision_level | default('') }}
+          predicted_label={{ predicted_label | default('') }}
+          state=arp_spoofing_mitigated
+      ignore_errors: true

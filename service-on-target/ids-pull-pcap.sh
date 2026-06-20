@@ -12,13 +12,19 @@ SCENARIO="${IDS_SCENARIO:-LiveCapture}"
 SRC_IP="${IDS_DEFAULT_SRC_IP:-103.151.241.103}"
 DST_IP="${IDS_DEFAULT_DST_IP:-103.151.241.104}"
 POLL_SECONDS="${IDS_PULL_POLL_SECONDS:-10}"
+# Skip freshly-rotated empty captures (a header-only pcap is ~24 bytes); only
+# pull a closed file once it actually holds packets, to avoid the rotation race.
+MIN_PCAP_BYTES="${IDS_MIN_PCAP_BYTES:-1000}"
 
 mkdir -p "${STATE_DIR}" "${INCOMING_DIR}"
 LAST_FILE_STATE="${STATE_DIR}/last_pulled_ring_file.txt"
 SSH_OPTS=(-i "${SSH_KEY}" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=8)
 
 while true; do
-  latest_closed="$(ssh "${SSH_OPTS[@]}" "${TARGET_USER}@${TARGET_HOST}" "ls -1t ${TARGET_RING_DIR}/*.pcap 2>/dev/null | sed -n '2p'" || true)"
+  # Newest CLOSED file (skip line 1 = the file tcpdump is still writing) that is
+  # larger than MIN_PCAP_BYTES, i.e. actually contains packets.
+  latest_closed="$(ssh "${SSH_OPTS[@]}" "${TARGET_USER}@${TARGET_HOST}" \
+    "ls -1t ${TARGET_RING_DIR}/*.pcap 2>/dev/null | tail -n +2 | while read -r f; do sz=\$(stat -c %s \"\$f\" 2>/dev/null || echo 0); if [ \"\$sz\" -gt ${MIN_PCAP_BYTES} ]; then echo \"\$f\"; break; fi; done" || true)"
 
   if [[ -z "${latest_closed}" ]]; then
     sleep "${POLL_SECONDS}"

@@ -29,16 +29,16 @@
       ignore_errors: true
 
     - name: Block attacker source globally
-      command: "ufw deny from {{ src_ip }}"
+      command: "ufw insert 1 deny from {{ src_ip }}"
       register: deny_global
       changed_when: "'added' in (deny_global.stdout | lower) or 'updated' in (deny_global.stdout | lower)"
 
     - name: Block SMB from attacker source
-      command: "ufw deny proto tcp from {{ src_ip }} to any port 445"
+      command: "ufw insert 1 deny proto tcp from {{ src_ip }} to any port 445"
       register: deny_smb
       changed_when: "'added' in (deny_smb.stdout | lower) or 'updated' in (deny_smb.stdout | lower)"
 
     - name: Block RDP from attacker source
-      command: "ufw deny proto tcp from {{ src_ip }} to any port 3389"
+      command: "ufw insert 1 deny proto tcp from {{ src_ip }} to any port 3389"
       register: deny_rdp
       changed_when: "'added' in (deny_rdp.stdout | lower) or 'updated' in (deny_rdp.stdout | lower)"

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -11,7 +12,9 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from app.threshold_policy import apply_threshold_policy
+BASE_DIR = Path(os.getenv("IDS_BASE_DIR", str(ROOT_DIR)))
+
+from ids_lab.detection.threshold_policy import apply_threshold_policy
 
 
 def run_playbook(
@@ -58,8 +61,8 @@ def main() -> None:
     parser.add_argument("--src-ip", default="")
     parser.add_argument("--run-id", default="")
     parser.add_argument("--execute-action", action="store_true")
-    parser.add_argument("--inventory", default="/opt/ids-lab/ansible/inventory.ini")
-    parser.add_argument("--playbooks-dir", default="/opt/ids-lab/ansible/playbooks")
+    parser.add_argument("--inventory", default=str(BASE_DIR / "ansible" / "inventory.ini"))
+    parser.add_argument("--playbooks-dir", default=str(BASE_DIR / "ansible" / "playbooks"))
     args = parser.parse_args()
 
     prediction = json.loads(Path(args.prediction_json).read_text(encoding="utf-8"))

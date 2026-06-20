@@ -29,11 +29,11 @@
       ignore_errors: true
 
     - name: Block attacker source to DNS UDP
-      command: "ufw deny proto udp from {{ src_ip }} to any port 53"
+      command: "ufw insert 1 deny proto udp from {{ src_ip }} to any port 53"
       register: deny_dns_udp
       changed_when: "'added' in (deny_dns_udp.stdout | lower) or 'updated' in (deny_dns_udp.stdout | lower)"
 
     - name: Block attacker source to DNS TCP
-      command: "ufw deny proto tcp from {{ src_ip }} to any port 53"
+      command: "ufw insert 1 deny proto tcp from {{ src_ip }} to any port 53"
       register: deny_dns_tcp
       changed_when: "'added' in (deny_dns_tcp.stdout | lower) or 'updated' in (deny_dns_tcp.stdout | lower)"

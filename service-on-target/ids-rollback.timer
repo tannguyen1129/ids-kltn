@@ -1,0 +1,13 @@
+[Unit]
+Description=Run the IDS Lab rollback reaper periodically
+
+[Timer]
+# First run shortly after boot, then every minute. The reaper itself only acts
+# on blocks whose TTL has already elapsed, so frequent ticks are cheap.
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=15s
+Unit=ids-rollback.service
+
+[Install]
+WantedBy=timers.target

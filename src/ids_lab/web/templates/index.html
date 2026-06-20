@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IDS Lab · Console</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script>tailwind.config={theme:{extend:{fontFamily:{sans:['Inter','sans-serif'],mono:['JetBrains Mono','monospace']}}}};</script>
+  <style>
+    :root{ --bg:#070b14; --muted:#7c8aa5; --line:rgba(148,163,184,.10); }
+    *{ box-sizing:border-box } html{ scroll-behavior:smooth }
+    body{ background:
+        radial-gradient(900px 480px at 8% -8%, rgba(99,102,241,.16), transparent 55%),
+        radial-gradient(760px 420px at 108% 4%, rgba(6,182,212,.10), transparent 50%), var(--bg);
+      font-family:'Inter',sans-serif; color:#cbd5e1; margin:0; }
+    .card{ background:linear-gradient(180deg, rgba(19,28,46,.85), rgba(15,22,38,.85)); border:1px solid var(--line); border-radius:16px; }
+    .nav-link{ display:flex; align-items:center; gap:.7rem; padding:.55rem .8rem; border-radius:10px; color:#9fb0c9; font-size:.88rem; font-weight:500; cursor:pointer; transition:.15s; border-left:3px solid transparent; }
+    .nav-link:hover{ background:rgba(99,102,241,.10); color:#e2e8f0; }
+    .nav-link.active{ background:linear-gradient(90deg,rgba(99,102,241,.20),transparent); color:#fff; border-left-color:#6366f1; }
+    .sec-title{ font-size:1.02rem; font-weight:700; color:#fff; display:flex; align-items:center; gap:.5rem; }
+    .badge{ display:inline-block; font-size:.66rem; font-weight:700; padding:.14rem .55rem; border-radius:999px; letter-spacing:.03em; }
+    .chart-box{ position:relative; height:230px; }
+    table{ border-collapse:collapse; width:100% }
+    thead th{ position:sticky; top:0; background:#0c1322; z-index:1; }
+    th{ font-size:.64rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); font-weight:600; padding:.6rem 1rem; text-align:left; white-space:nowrap; }
+    td{ padding:.55rem 1rem; font-size:.82rem; border-top:1px solid rgba(148,163,184,.07); white-space:nowrap; }
+    tbody tr:hover{ background:rgba(99,102,241,.055) }
+    .scroll{ overflow:auto; max-height:420px } .scroll::-webkit-scrollbar{ width:8px;height:8px } .scroll::-webkit-scrollbar-thumb{ background:#2a3650;border-radius:6px }
+    .dot{ width:8px;height:8px;border-radius:999px;display:inline-block }
+    .pulse{ animation:pulse 2s infinite } @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(16,185,129,.55)}70%{box-shadow:0 0 0 7px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
+    section[id]{ scroll-margin-top:14px }
+  </style>
+</head>
+<body>
+  <div style="display:flex; min-height:100vh">
+    <!-- Sidebar -->
+    <aside style="width:228px" class="shrink-0 border-r border-slate-800/60 px-4 py-5 hidden md:flex flex-col gap-1 sticky top-0 h-screen">
+      <div class="flex items-center gap-3 px-1 mb-5">
+        <div class="w-10 h-10 rounded-xl grid place-items-center font-extrabold text-[15px]" style="background:linear-gradient(135deg,#6366f1,#22d3ee);color:#06101f">ID</div>
+        <div><div class="font-extrabold text-white leading-none">IDS Lab</div><div class="text-[11px]" style="color:var(--muted)">AI · IDPS · Ansible</div></div>
+      </div>
+      <div id="nav" class="flex flex-col gap-1">
+        <a href="#overview"   class="nav-link active"><span>📊</span> Tổng quan</a>
+        <a href="#runs"       class="nav-link"><span>🧪</span> Phiên thực nghiệm</a>
+        <a href="#inferences" class="nav-link"><span>🧠</span> Suy luận</a>
+        <a href="#actions"    class="nav-link"><span>⚡</span> Hành động</a>
+        <a href="#events"     class="nav-link"><span>📡</span> Sự kiện thô</a>
+        <a href="#whitelist"  class="nav-link"><span>🛡️</span> Whitelist</a>
+        <a href="#upload"     class="nav-link"><span>⬆️</span> Upload PCAP</a>
+      </div>
+      <div class="mt-auto px-2 text-[11px] space-y-1.5" style="color:var(--muted)">
+        <div class="flex items-center gap-2"><span id="apiDot" class="dot pulse" style="background:#34d399"></span><span id="apiState">API online</span></div>
+        <div>Cập nhật: <span id="lastUpd" class="font-mono text-slate-400">—</span></div>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="flex-1 w-full" style="max-width:1480px;margin:0 auto;padding:20px 26px">
+      <header class="flex items-center justify-between mb-5 flex-wrap gap-3">
+        <div>
+          <h1 class="text-xl font-extrabold text-white tracking-tight">Bảng điều khiển IDS/IDPS</h1>
+          <p class="text-[13px]" style="color:var(--muted)">Phát hiện AI · phản ứng tự động bằng Ansible · vòng khép kín</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <label class="flex items-center gap-2 text-xs cursor-pointer select-none" style="color:var(--muted)"><input id="autoRefresh" type="checkbox" checked class="accent-indigo-500"> Tự làm mới 5s</label>
+          <button id="refreshBtn" class="text-sm font-semibold px-4 py-2 rounded-lg text-white transition" style="background:#4f46e5">⟳ Làm mới</button>
+        </div>
+      </header>
+
+      <!-- OVERVIEW -->
+      <section id="overview" class="space-y-4 mb-7">
+        <div id="kpis" class="grid gap-4" style="grid-template-columns:repeat(4,minmax(0,1fr))"></div>
+        <div id="tiers" class="grid gap-4" style="grid-template-columns:repeat(4,minmax(0,1fr))"></div>
+        <div class="grid gap-4" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+          <div class="card p-5"><div class="flex items-center justify-between mb-2"><h3 class="text-sm font-semibold text-slate-100">Phân tầng quyết định T0–T3</h3></div><div class="chart-box"><canvas id="chTier"></canvas></div></div>
+          <div class="card p-5"><div class="flex items-center justify-between mb-2"><h3 class="text-sm font-semibold text-slate-100">Phân bố nhãn tấn công</h3></div><div class="chart-box"><canvas id="chLabels"></canvas></div></div>
+          <div class="card p-5"><div class="flex items-center justify-between mb-2"><h3 class="text-sm font-semibold text-slate-100">Độ trễ phát hiện theo kịch bản (s)</h3></div><div class="chart-box"><canvas id="chLatency"></canvas></div></div>
+          <div class="card p-5"><div class="flex items-center justify-between mb-2"><h3 class="text-sm font-semibold text-slate-100">Tỉ lệ thực thi playbook</h3></div><div class="chart-box"><canvas id="chAction"></canvas></div></div>
+        </div>
+      </section>
+
+      <!-- RUNS -->
+      <section id="runs" class="mb-7">
+        <div class="card">
+          <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-800/60"><div class="sec-title">🧪 Phiên thực nghiệm</div><span id="runsCount" class="text-xs" style="color:var(--muted)"></span></div>
+          <div class="scroll"><table><thead><tr><th>Run ID</th><th>Kịch bản</th><th>Nhãn dự đoán</th><th style="text-align:right">Tin cậy</th><th style="text-align:center">Tầng</th><th>Quyết định</th><th>Playbook</th><th style="text-align:center">Action</th><th style="text-align:right">Detect(s)</th><th style="text-align:right">Feat(s)</th></tr></thead><tbody id="runsBody"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- INFERENCES -->
+      <section id="inferences" class="mb-7">
+        <div class="card">
+          <div class="px-5 py-3.5 border-b border-slate-800/60"><div class="sec-title">🧠 Kết quả suy luận gần đây</div></div>
+          <div class="scroll"><table><thead><tr><th>Thời gian</th><th>PCAP</th><th>Nguồn → Đích</th><th>Binary</th><th style="text-align:right">Conf</th><th>Nhãn</th><th style="text-align:center">Tầng</th><th style="text-align:right">Flows</th></tr></thead><tbody id="infBody"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- ACTIONS -->
+      <section id="actions" class="mb-7">
+        <div class="card">
+          <div class="px-5 py-3.5 border-b border-slate-800/60"><div class="sec-title">⚡ Hành động phản ứng</div></div>
+          <div class="scroll"><table><thead><tr><th>Thời gian</th><th>Loại</th><th>Nguồn</th><th>Target</th><th>Playbook</th><th style="text-align:center">Trạng thái</th><th style="text-align:right">RC</th></tr></thead><tbody id="actionsBody"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- EVENTS -->
+      <section id="events" class="mb-7">
+        <div class="card">
+          <div class="px-5 py-3.5 border-b border-slate-800/60"><div class="sec-title">📡 Sự kiện thô (syslog / upload)</div></div>
+          <div class="scroll"><table><thead><tr><th>Thời gian</th><th>Nguồn</th><th>Host</th><th>Loại</th><th>Thông điệp</th></tr></thead><tbody id="evBody"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- WHITELIST -->
+      <section id="whitelist" class="mb-7 grid gap-4" style="grid-template-columns:1fr 2fr">
+        <div class="card p-5">
+          <div class="sec-title mb-3">🛡️ Thêm IP tin cậy</div>
+          <form id="wlForm" class="space-y-3 text-sm">
+            <input name="value" required placeholder="160.19.158.33 / 10.0.0.0/24" class="w-full bg-slate-900/70 border border-slate-700 rounded-lg px-3 py-2 outline-none focus:border-indigo-500">
+            <input name="reason" placeholder="Lý do" value="trusted lab source" class="w-full bg-slate-900/70 border border-slate-700 rounded-lg px-3 py-2 outline-none focus:border-indigo-500">
+            <button class="w-full font-semibold py-2 rounded-lg text-white transition" style="background:#059669">+ Thêm</button>
+          </form>
+          <p id="wlMsg" class="text-xs mt-2"></p>
+        </div>
+        <div class="card">
+          <div class="px-5 py-3.5 border-b border-slate-800/60"><div class="sec-title">Danh sách whitelist</div></div>
+          <div class="scroll"><table><thead><tr><th>Giá trị</th><th>Loại</th><th>Lý do</th><th style="text-align:center">Bật</th><th></th></tr></thead><tbody id="wlBody"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- UPLOAD -->
+      <section id="upload" class="mb-8">
+        <div class="card p-7" style="max-width:560px">
+          <div class="sec-title mb-1">⬆️ Upload PCAP để phân tích</div>
+          <p class="text-[13px] mb-5" style="color:var(--muted)">Tệp .pcap vào hàng đợi worker: trích đặc trưng → suy luận → quyết định.</p>
+          <label id="drop" class="block border-2 border-dashed border-slate-700 rounded-xl p-8 text-center cursor-pointer transition hover:border-indigo-500">
+            <input id="pcapFile" type="file" accept=".pcap" class="hidden">
+            <div class="text-4xl mb-2">📦</div><div class="text-slate-200 font-medium">Kéo thả hoặc bấm chọn tệp .pcap</div>
+            <div id="fileName" class="text-xs mt-1" style="color:var(--muted)">chưa chọn tệp</div>
+          </label>
+          <button id="uploadBtn" class="mt-4 font-semibold px-5 py-2.5 rounded-lg text-white transition disabled:opacity-40" style="background:#4f46e5" disabled>Tải lên</button>
+          <p id="upMsg" class="text-sm mt-3"></p>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

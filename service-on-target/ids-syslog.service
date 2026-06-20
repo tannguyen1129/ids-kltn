@@ -7,7 +7,7 @@ WorkingDirectory=/opt/ids-lab
 Environment="PYTHONPATH=/opt/ids-lab"
 Environment="IDS_SYSLOG_HOST=0.0.0.0"
 Environment="IDS_SYSLOG_PORT=5514"
-ExecStart=/opt/ids-lab/.venv/bin/python -m app.syslog_receiver
+ExecStart=/opt/ids-lab/.venv/bin/python -m ids_lab.ingest.syslog_receiver
 Restart=always
 RestartSec=3
 User=root

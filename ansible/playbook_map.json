@@ -59,6 +59,10 @@
     "review": "playbooks/review_hold.yml",
     "respond": "playbooks/mitigate_malware_c2.yml"
   },
+  "arp_spoofing": {
+    "review": "playbooks/review_hold.yml",
+    "respond": "playbooks/mitigate_arp_spoofing.yml"
+  },
   "lateral_movement": {
     "review": "playbooks/review_hold.yml",
     "respond": "playbooks/mitigate_lateral_movement.yml"

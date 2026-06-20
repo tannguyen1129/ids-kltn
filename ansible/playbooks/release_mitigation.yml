@@ -1,0 +1,48 @@
+---
+# Roll back a previously applied mitigation for a source IP.
+# Best-effort and idempotent: every UFW delete ignores "rule not found" so the
+# playbook stays green whether the block was a plain deny or a port-scoped deny.
+- name: Release mitigation for a source IP
+  hosts: "{{ target_host }}"
+  become: true
+  gather_facts: false
+
+  vars:
+    src_ip: "{{ src_ip | default('') }}"
+
+  tasks:
+    - name: Validate src_ip
+      fail:
+        msg: "src_ip is required"
+      when: src_ip | length == 0
+
+    - name: Remove every UFW deny rule for the source IP
+      command: "ufw delete {{ item }}"
+      loop:
+        - "deny from {{ src_ip }}"
+        - "deny proto tcp from {{ src_ip }} to any port 80"
+        - "deny proto tcp from {{ src_ip }} to any port 443"
+        - "deny proto udp from {{ src_ip }} to any port 53"
+        - "deny proto tcp from {{ src_ip }} to any port 53"
+        - "deny proto tcp from {{ src_ip }} to any port 445"
+        - "deny proto tcp from {{ src_ip }} to any port 3389"
+      register: ufw_delete
+      changed_when: "'Deleting' in (ufw_delete.stdout | default(''))"
+      failed_when: false
+
+    - name: Restart isolated service if it was stopped
+      service:
+        name: "{{ service_name | default('nginx', true) }}"
+        state: started
+      ignore_errors: true
+
+    - name: Record release marker
+      copy:
+        dest: "/tmp/ids-mitigation-released-{{ src_ip | replace('.', '_') }}.marker"
+        content: |
+          released_src_ip={{ src_ip }}
+          inference_id={{ inference_id | default('') }}
+          decision_level={{ decision_level | default('') }}
+          predicted_label={{ predicted_label | default('') }}
+          state=released
+      ignore_errors: true

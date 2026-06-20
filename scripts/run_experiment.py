@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import sqlite3
 import subprocess
 import sys
@@ -15,11 +16,21 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from app.experiment_store import mark_feature_done, mark_inference_done, mark_run_failed, patch_run, upsert_experiment_run
-from app.model_artifacts import resolve_model_artifact
+from ids_lab.db.experiment_store import mark_feature_done, mark_inference_done, mark_run_failed, patch_run, upsert_experiment_run
+from ids_lab.core.config import (
+    BINARY_MODEL_PATH,
+    BINARY_SCALER_PATH,
+    BINARY_FEATURE_COLS_PATH,
+    MULTICLASS_MODEL_PATH,
+    MULTICLASS_SCALER_PATH,
+    MULTICLASS_FEATURE_COLS_PATH,
+    MULTICLASS_LABEL_ENCODER_PATH,
+    LABEL_MAP_PATH,
+    MULTICLASS_THRESHOLDS_PATH,
+)
 from pipeline.run_inference import run_inference
 
-BASE_DIR = Path("/opt/ids-lab")
+BASE_DIR = Path(os.getenv("IDS_BASE_DIR", "/opt/ids-lab"))
 DATA_DIR = BASE_DIR / "data"
 INPUT_DIR = DATA_DIR / "input_pcaps"
 FEATURES_DIR = DATA_DIR / "features"
@@ -88,7 +99,7 @@ def parse_json_from_stdout(stdout: str) -> dict[str, Any]:
 
 
 def ensure_experiment_schema() -> None:
-    schema_path = BASE_DIR / "app" / "001_experiment_runs.sql"
+    schema_path = Path(__file__).resolve().parents[1] / "src" / "ids_lab" / "db" / "001_experiment_runs.sql"
     if not schema_path.exists():
         return
     conn = sqlite3.connect(str(DB_PATH))
@@ -190,14 +201,15 @@ def main() -> None:
 
         prediction = run_inference(
             input_csv=str(features_csv),
-            binary_model_path=str(resolve_model_artifact("binary/XGBoost_binary.joblib", "XGBoost_binary.joblib", "XGBoost_binary.pkl")),
-            binary_scaler_path=str(resolve_model_artifact("standard_scaler.joblib", "standard_scaler.pkl")),
-            feature_cols_path=str(resolve_model_artifact("feature_cols.json")),
-            multiclass_model_path=str(resolve_model_artifact("multiclass/XGBoost_multiclass.joblib", "XGBoost_multiclass.joblib", "XGBoost_multiclass.pkl")),
-            multiclass_scaler_path=str(resolve_model_artifact("mstandard_scaler.joblib", "mstandard_scaler.pkl", "standard_scaler.joblib", "standard_scaler.pkl")),
-            label_encoder_path=str(resolve_model_artifact("label_encoder.joblib", "label_encoder.pkl", "label_encoder_multiclass.pkl")),
-            label_map_path=str(resolve_model_artifact("multiclass_label_map.json")),
-            multiclass_thresholds_path=str(resolve_model_artifact("multiclass_thresholds.json")),
+            binary_model_path=str(BINARY_MODEL_PATH),
+            binary_scaler_path=str(BINARY_SCALER_PATH) if BINARY_SCALER_PATH.exists() else None,
+            feature_cols_path=str(BINARY_FEATURE_COLS_PATH),
+            multiclass_model_path=str(MULTICLASS_MODEL_PATH) if MULTICLASS_MODEL_PATH.exists() else None,
+            multiclass_scaler_path=str(MULTICLASS_SCALER_PATH) if MULTICLASS_SCALER_PATH.exists() else None,
+            multiclass_feature_cols_path=str(MULTICLASS_FEATURE_COLS_PATH) if MULTICLASS_FEATURE_COLS_PATH.exists() else None,
+            label_encoder_path=str(MULTICLASS_LABEL_ENCODER_PATH) if MULTICLASS_LABEL_ENCODER_PATH.exists() else None,
+            label_map_path=str(LABEL_MAP_PATH) if LABEL_MAP_PATH.exists() else None,
+            multiclass_thresholds_path=str(MULTICLASS_THRESHOLDS_PATH) if MULTICLASS_THRESHOLDS_PATH.exists() else None,
             multiclass_max_windows=512,
         )
         prediction_json.write_text(json.dumps(prediction, ensure_ascii=False, indent=2), encoding="utf-8")

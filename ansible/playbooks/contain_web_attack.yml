@@ -29,11 +29,11 @@
       ignore_errors: true
 
     - name: Block attacker source to HTTP
-      command: "ufw deny proto tcp from {{ src_ip }} to any port 80"
+      command: "ufw insert 1 deny proto tcp from {{ src_ip }} to any port 80"
       register: deny_http
       changed_when: "'added' in (deny_http.stdout | lower) or 'updated' in (deny_http.stdout | lower)"
 
     - name: Block attacker source to HTTPS
-      command: "ufw deny proto tcp from {{ src_ip }} to any port 443"
+      command: "ufw insert 1 deny proto tcp from {{ src_ip }} to any port 443"
       register: deny_https
       changed_when: "'added' in (deny_https.stdout | lower) or 'updated' in (deny_https.stdout | lower)"

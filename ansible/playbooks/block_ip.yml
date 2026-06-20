@@ -29,6 +29,6 @@
       ignore_errors: true
 
     - name: Add deny rule for source IP
-      command: "ufw deny from {{ src_ip }}"
+      command: "ufw insert 1 deny from {{ src_ip }}"
       register: deny_cmd
       changed_when: "'added' in (deny_cmd.stdout | lower) or 'updated' in (deny_cmd.stdout | lower)"

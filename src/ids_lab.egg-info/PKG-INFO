@@ -1,0 +1,14 @@
+Metadata-Version: 2.4
+Name: ids-lab
+Version: 2.0.0
+Summary: AI-driven IDS/IDPS lab with XGBoost detection and Ansible auto-response
+Requires-Python: >=3.10
+Requires-Dist: fastapi==0.115.0
+Requires-Dist: uvicorn[standard]==0.30.6
+Requires-Dist: python-multipart==0.0.9
+Requires-Dist: pandas==2.2.2
+Requires-Dist: numpy==1.26.4
+Requires-Dist: scikit-learn==1.6.1
+Requires-Dist: xgboost==2.1.1
+Requires-Dist: joblib==1.4.2
+Requires-Dist: dpkt==1.9.8

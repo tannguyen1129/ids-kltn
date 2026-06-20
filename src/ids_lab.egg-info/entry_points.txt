@@ -1,0 +1,4 @@
+[console_scripts]
+ids-api = ids_lab.api.app:run
+ids-rollback = scripts.rollback_expired:main
+ids-worker = ids_lab.ingest.pcap_worker:main

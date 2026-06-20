@@ -9,7 +9,17 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from app.model_artifacts import resolve_model_artifact
+from ids_lab.core.config import (
+    BINARY_MODEL_PATH,
+    BINARY_SCALER_PATH,
+    BINARY_FEATURE_COLS_PATH,
+    MULTICLASS_MODEL_PATH,
+    MULTICLASS_SCALER_PATH,
+    MULTICLASS_FEATURE_COLS_PATH,
+    MULTICLASS_LABEL_ENCODER_PATH,
+    LABEL_MAP_PATH,
+    MULTICLASS_THRESHOLDS_PATH,
+)
 from pipeline.run_inference import run_inference
 
 
@@ -19,35 +29,39 @@ def main() -> None:
     parser.add_argument("--output-json", required=True, help="Path to save prediction JSON")
     parser.add_argument(
         "--binary-model",
-        default=str(resolve_model_artifact("binary/XGBoost_binary.joblib", "XGBoost_binary.joblib", "XGBoost_binary.pkl")),
+        default=str(BINARY_MODEL_PATH),
     )
     parser.add_argument(
         "--binary-scaler",
-        default=str(resolve_model_artifact("standard_scaler.joblib", "standard_scaler.pkl")),
+        default=str(BINARY_SCALER_PATH),
     )
     parser.add_argument(
         "--feature-cols",
-        default=str(resolve_model_artifact("feature_cols.json")),
+        default=str(BINARY_FEATURE_COLS_PATH),
     )
     parser.add_argument(
         "--multiclass-model",
-        default=str(resolve_model_artifact("multiclass/XGBoost_multiclass.joblib", "XGBoost_multiclass.joblib", "XGBoost_multiclass.pkl")),
+        default=str(MULTICLASS_MODEL_PATH),
     )
     parser.add_argument(
         "--multiclass-scaler",
-        default=str(resolve_model_artifact("mstandard_scaler.joblib", "mstandard_scaler.pkl", "standard_scaler.joblib", "standard_scaler.pkl")),
+        default=str(MULTICLASS_SCALER_PATH),
+    )
+    parser.add_argument(
+        "--multiclass-feature-cols",
+        default=str(MULTICLASS_FEATURE_COLS_PATH),
     )
     parser.add_argument(
         "--label-encoder",
-        default=str(resolve_model_artifact("label_encoder.joblib", "label_encoder.pkl", "label_encoder_multiclass.pkl")),
+        default=str(MULTICLASS_LABEL_ENCODER_PATH),
     )
     parser.add_argument(
         "--label-map",
-        default=str(resolve_model_artifact("multiclass_label_map.json")),
+        default=str(LABEL_MAP_PATH),
     )
     parser.add_argument(
         "--multiclass-thresholds",
-        default=str(resolve_model_artifact("multiclass_thresholds.json")),
+        default=str(MULTICLASS_THRESHOLDS_PATH),
     )
     parser.add_argument("--binary-threshold", type=float, default=0.5)
     parser.add_argument("--multiclass-min-confidence", type=float, default=0.35)
@@ -56,6 +70,7 @@ def main() -> None:
 
     multiclass_model = args.multiclass_model if Path(args.multiclass_model).exists() else None
     multiclass_scaler = args.multiclass_scaler if Path(args.multiclass_scaler).exists() else None
+    multiclass_feature_cols = args.multiclass_feature_cols if Path(args.multiclass_feature_cols).exists() else None
     label_encoder = args.label_encoder if Path(args.label_encoder).exists() else None
     label_map = args.label_map if Path(args.label_map).exists() else None
     multiclass_thresholds = args.multiclass_thresholds if Path(args.multiclass_thresholds).exists() else None
@@ -67,6 +82,7 @@ def main() -> None:
         feature_cols_path=args.feature_cols,
         multiclass_model_path=multiclass_model,
         multiclass_scaler_path=multiclass_scaler,
+        multiclass_feature_cols_path=multiclass_feature_cols,
         label_encoder_path=label_encoder,
         label_map_path=label_map,
         binary_threshold=args.binary_threshold,

@@ -1,0 +1,10 @@
+[Unit]
+Description=IDS Lab mitigation rollback reaper (release expired blocks)
+After=network.target ids-api.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/ids-lab
+Environment="PYTHONPATH=/opt/ids-lab"
+ExecStart=/opt/ids-lab/.venv/bin/python /opt/ids-lab/scripts/rollback_expired.py
+User=root

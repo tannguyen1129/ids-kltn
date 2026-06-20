@@ -31,7 +31,8 @@
         policy: deny
       ignore_errors: true
 
-    - name: Add deny rule for source IP
+    - name: Add deny rule for source IP (prepended so it precedes service allows)
       ufw:
         rule: deny
         from_ip: "{{ src_ip }}"
+        insert: 1

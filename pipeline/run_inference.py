@@ -144,6 +144,7 @@ def run_inference(
     feature_cols_path: str,
     multiclass_model_path: str | None = None,
     multiclass_scaler_path: str | None = None,
+    multiclass_feature_cols_path: str | None = None,
     label_encoder_path: str | None = None,
     label_map_path: str | None = None,
     multiclass_thresholds_path: str | None = None,
@@ -262,8 +263,23 @@ def run_inference(
                     result["notes"].append(
                         f"Multiclass inference capped at {max_windows} highest-risk windows out of {len(attack_indices)} attack-like windows."
                     )
+                # Multiclass uses its own feature set + scaler (separate from
+                # the binary stage). Fall back to the binary frame if no
+                # dedicated multiclass feature list is provided.
+                if multiclass_feature_cols_path and Path(multiclass_feature_cols_path).exists():
+                    try:
+                        with open(multiclass_feature_cols_path, "r", encoding="utf-8") as mf:
+                            mc_feature_cols = json.load(mf)
+                        X_mc_source = _prepare_features(df, mc_feature_cols)
+                    except Exception as exc:
+                        result["notes"].append(
+                            f"Could not load multiclass feature columns ({type(exc).__name__}); reusing binary feature frame."
+                        )
+                        X_mc_source = X
+                else:
+                    X_mc_source = X
                 X_multi = _maybe_transform_features(
-                    X.iloc[selected_indices],
+                    X_mc_source.iloc[selected_indices],
                     multiclass_scaler_path,
                     notes=result["notes"],
                     scaler_name="Multiclass scaler",
@@ -345,9 +361,22 @@ def run_inference(
                             f"Could not load multiclass thresholds ({type(exc).__name__}); using default confidence threshold."
                         )
 
+                # Thresholds file may be flat ({label: thr}) or nested under
+                # "T_class" (as exported by the training notebook), and its keys
+                # keep the original casing/hyphens (e.g. "DDoS-ICMP_Flood").
+                # Normalise every key so the lookup actually matches.
+                threshold_table = multiclass_thresholds.get("T_class", multiclass_thresholds)
+                normalized_thresholds = {
+                    _normalize_label_key(k): v
+                    for k, v in threshold_table.items()
+                    if not str(k).startswith("__")
+                }
+                default_threshold = multiclass_thresholds.get(
+                    "__default__", threshold_table.get("__default__", multiclass_min_confidence)
+                )
                 label_key = _normalize_label_key(label)
                 class_threshold = float(
-                    multiclass_thresholds.get(label_key, multiclass_thresholds.get("__default__", multiclass_min_confidence))
+                    normalized_thresholds.get(label_key, default_threshold)
                 )
                 is_trusted_label = best_conf >= class_threshold and conf_margin >= float(multiclass_min_margin)
 
@@ -393,9 +422,10 @@ def main() -> None:
     parser.add_argument("--feature-cols", required=True, help="Path to feature_cols.json")
     parser.add_argument("--multiclass-model", default=None, help="Optional path to multiclass model pickle")
     parser.add_argument("--multiclass-scaler", default=None, help="Optional path to multiclass scaler pickle")
+    parser.add_argument("--multiclass-feature-cols", default=None, help="Optional path to multiclass feature columns JSON (defaults to --feature-cols)")
     parser.add_argument("--label-encoder", default=None, help="Optional path to label encoder pickle")
     parser.add_argument("--label-map", default=None, help="Optional JSON map for multiclass class index -> label")
-    parser.add_argument("--multiclass-thresholds", default="/opt/ids-lab/model-new/multiclass_thresholds.json", help="Optional JSON map for per-class multiclass confidence thresholds")
+    parser.add_argument("--multiclass-thresholds", default=None, help="Optional JSON map for per-class multiclass confidence thresholds")
     parser.add_argument("--binary-threshold", type=float, default=0.5, help="Threshold for final binary decision")
     parser.add_argument("--binary-ratio-threshold", type=float, default=0.30, help="Attack decision if attack_window_ratio exceeds this threshold")
     parser.add_argument("--binary-top-window-threshold", type=float, default=0.95, help="Attack decision if top window attack probability exceeds this threshold")
@@ -411,6 +441,7 @@ def main() -> None:
         feature_cols_path=args.feature_cols,
         multiclass_model_path=args.multiclass_model,
         multiclass_scaler_path=args.multiclass_scaler,
+        multiclass_feature_cols_path=args.multiclass_feature_cols,
         label_encoder_path=args.label_encoder,
         label_map_path=args.label_map,
         multiclass_thresholds_path=args.multiclass_thresholds,

@@ -5,7 +5,6 @@
   gather_facts: false
 
   vars:
-    service_name: "{{ service_name | default('nginx') }}"
     src_ip: "{{ src_ip | default('') }}"
 
   tasks:
@@ -16,7 +15,7 @@
 
     - name: Stop target service if available
       service:
-        name: "{{ service_name }}"
+        name: "{{ service_name | default('nginx', true) }}"
         state: stopped
       ignore_errors: true
 
@@ -36,6 +35,6 @@
       ignore_errors: true
 
     - name: Deny attacker source
-      command: "ufw deny from {{ src_ip }}"
+      command: "ufw insert 1 deny from {{ src_ip }}"
       register: deny_isolate
       changed_when: "'added' in (deny_isolate.stdout | lower) or 'updated' in (deny_isolate.stdout | lower)"

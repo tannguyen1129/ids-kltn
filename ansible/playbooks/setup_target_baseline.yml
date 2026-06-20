@@ -1,0 +1,38 @@
+---
+# One-time hardening baseline for the protected target. Sets UFW to default
+# deny-incoming but explicitly allows the legitimate service ports, so that when
+# a response playbook denies a single attacker IP (via `ufw insert 1 deny`),
+# normal clients keep reaching the services — the block stays surgical.
+- name: Establish target UFW baseline (allow service ports, default deny)
+  hosts: "{{ target_host | default('target-01') }}"
+  become: true
+  gather_facts: false
+
+  vars:
+    service_ports:
+      - "22"   # SSH (management)
+      - "80"   # HTTP (nginx)
+      - "443"  # HTTPS
+
+  tasks:
+    - name: Ensure UFW installed
+      apt:
+        name: ufw
+        state: present
+        update_cache: false
+
+    - name: Default deny incoming, allow outgoing
+      command: "ufw default {{ item.policy }} {{ item.dir }}"
+      loop:
+        - { policy: "deny", dir: "incoming" }
+        - { policy: "allow", dir: "outgoing" }
+      changed_when: false
+
+    - name: Allow legitimate service ports
+      command: "ufw allow {{ item }}/tcp"
+      loop: "{{ service_ports }}"
+      changed_when: false
+
+    - name: Enable UFW
+      command: ufw --force enable
+      changed_when: false

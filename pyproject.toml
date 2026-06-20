@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ids-lab"
+version = "2.0.0"
+description = "AI-driven IDS/IDPS lab with XGBoost detection and Ansible auto-response"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi==0.115.0",
+    "uvicorn[standard]==0.30.6",
+    "python-multipart==0.0.9",
+    "pandas==2.2.2",
+    "numpy==1.26.4",
+    "scikit-learn==1.6.1",
+    "xgboost==2.1.1",
+    "joblib==1.4.2",
+    "dpkt==1.9.8",
+]
+
+[project.scripts]
+ids-api = "ids_lab.api.app:run"
+ids-worker = "ids_lab.ingest.pcap_worker:main"
+ids-rollback = "scripts.rollback_expired:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"ids_lab.db" = ["*.sql"]
+"ids_lab.web" = ["templates/*", "static/*"]
